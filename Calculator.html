@@ -107,7 +107,7 @@
 
     <div class="row"><div>Force armed<small>Off = behaves like a normal calculator</small></div>
       <label class="sw"><input type="checkbox" id="armedIn"><span></span></label></div>
-    <div class="row"><div>Only after 2 ×<small>The force kicks in on the first + after two multiplications (a × b × c +)</small></div>
+    <div class="row"><div>Only on 2nd +<small>The force kicks in on the second + (a × b + c +)</small></div>
       <label class="sw"><input type="checkbox" id="mulIn"><span></span></label></div>
 
     <div class="btns">
@@ -116,7 +116,7 @@
     </div>
 
     <div class="help">
-      <b>Routine.</b> Spectators enter three numbers with × between them (the math is real). Then they press <b>+</b> and tap digits without looking. The force only starts on a + that comes after two ×. Everything on screen is real math, so anyone copying the keys on their own phone gets the same total. Whatever they tap, the display shows the digits of the exact number needed. Extra taps are ignored once that number is complete, and pressing <b>=</b> early fills in the rest. Pressing <b>=</b> shows your force.<br><br>
+      <b>Routine.</b> Spectators enter a × b + c (the math is real). Then they press <b>+</b> again and tap digits without looking. The force only starts on that second +. Everything on screen is real math, so anyone copying the keys on their own phone gets the same total. Whatever they tap, the display shows the digits of the exact number needed. Extra taps are ignored once that number is complete, and pressing <b>=</b> early fills in the rest. Pressing <b>=</b> shows your force.<br><br>
       <b>Open this panel:</b> press and hold the display area for about a second.<br>
       <b>Quick set:</b> type a number on the keypad, then press and hold <b>=</b>. It becomes the new force and the screen clears to 0.<br><br>
       The force only works if the number is larger than the spectators' product, so use 9 digits or more. If the product is ever too large, the calculator quietly does normal math. Settings stay saved in this browser.
@@ -232,7 +232,8 @@
     if (op === '*' || op === '/') sawMul = true;
 
     const mulCount = tokens.filter(t => t === '*').length;
-    if (op === '+' && S.armed && !triggered && (!S.afterMul || mulCount >= 2)){
+    const plusCount = tokens.filter(t => t === '+').length;
+    if (op === '+' && S.armed && !triggered && (!S.afterMul || (mulCount >= 1 && plusCount >= 1))){
       const V = evalTokens(tokens);
       const F = parseInt(S.force, 10);
       if (Number.isInteger(V) && Number.isSafeInteger(F) && F - V > 0){
