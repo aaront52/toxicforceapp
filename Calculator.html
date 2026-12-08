@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Calculator">
+<meta name="theme-color" content="#000000">
+<title>Calculator</title>
+<meta name="claude:search" content="A phone calculator styled after the dark iOS Calculator app, with round gray and orange keys and a large right-aligned display. It works as a normal calculator but hides a magician's number-force mode: after a multiplication, the digits tapped following a plus sign are replaced so that the total lands on a preset number. A hidden settings sheet sets the forced number.">
+
+<style>
+  :root{
+    --num:#2a2a2c; --num-on:#737375;
+    --fn:#5c5c5f;  --fn-on:#8e8e91;
+    --op:#ff9f0a;  --op-on:#fcc78d;
+    --gap:clamp(10px,3.6vw,16px);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  html,body{margin:0;height:100%;background:#000;color:#fff;overflow:hidden;overscroll-behavior:none;
+    font-family:-apple-system,"SF Pro Display","SF Pro Text",system-ui,"Helvetica Neue",Arial,sans-serif;touch-action:manipulation}
+  .app{height:100%;display:flex;flex-direction:column;justify-content:flex-end;max-width:480px;margin:0 auto;
+    padding:calc(env(safe-area-inset-top) + 8px) calc(var(--gap) + 4px) calc(env(safe-area-inset-bottom) + 22px)}
+  .display{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-end;padding:0 6px 10px;min-height:0}
+  .prev{color:#8d8d92;font-size:clamp(22px,7vw,30px);font-weight:400;min-height:1.2em;text-align:right;white-space:nowrap;overflow:hidden;max-width:100%;font-variant-numeric:tabular-nums}
+  .main{font-weight:300;line-height:1.05;text-align:right;white-space:nowrap;max-width:100%;overflow:hidden;letter-spacing:-0.02em;font-variant-numeric:tabular-nums}
+  .main.wrap{white-space:normal;word-break:break-all}
+  .pad{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--gap)}
+  .k{aspect-ratio:1/1;border:0;border-radius:50%;color:#fff;font:inherit;font-size:clamp(28px,8.6vw,38px);font-weight:400;
+    display:flex;align-items:center;justify-content:center;padding:0;transition:background-color .35s ease;cursor:pointer;outline:none}
+  .k.n{background:var(--num)} .k.n.on{background:var(--num-on);transition:none}
+  .k.f{background:var(--fn);font-size:clamp(24px,7.4vw,32px)} .k.f.on{background:var(--fn-on);transition:none}
+  .k.o{background:var(--op);font-size:clamp(32px,10vw,44px)} .k.o.on{background:var(--op-on);transition:none}
+  .k svg{width:42%;height:42%}
+  .k.small svg{width:36%;height:36%}
+
+  /* hidden performer settings */
+  .sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center;z-index:10;-webkit-user-select:auto;user-select:auto}
+  .sheet.open{display:flex}
+  .card{width:100%;max-width:480px;background:#1c1c1e;border-radius:16px 16px 0 0;padding:20px 20px calc(env(safe-area-inset-bottom) + 20px);max-height:92vh;overflow:auto}
+  .card h2{margin:0 0 14px;font-size:20px;font-weight:600}
+  .card label{display:block;font-size:13px;color:#8d8d92;margin:14px 0 6px;text-transform:uppercase;letter-spacing:.04em}
+  .card input[type=text]{width:100%;background:#2c2c2e;border:0;border-radius:10px;color:#fff;font-size:24px;padding:12px 14px;font-variant-numeric:tabular-nums;-webkit-user-select:text;user-select:text}
+  .row{display:flex;align-items:center;justify-content:space-between;background:#2c2c2e;border-radius:10px;padding:12px 14px;margin-top:8px;font-size:16px;gap:12px}
+  .row small{display:block;color:#8d8d92;font-size:12.5px;margin-top:2px}
+  .sw{position:relative;width:51px;height:31px;flex:none}
+  .sw input{opacity:0;width:0;height:0}
+  .sw span{position:absolute;inset:0;background:#39393d;border-radius:31px;transition:.2s}
+  .sw span:before{content:"";position:absolute;width:27px;height:27px;left:2px;top:2px;background:#fff;border-radius:50%;transition:.2s}
+  .sw input:checked+span{background:#30d158}
+  .sw input:checked+span:before{transform:translateX(20px)}
+  .btns{display:flex;gap:10px;margin-top:18px}
+  .btns button{flex:1;border:0;border-radius:12px;padding:14px;font-size:17px;font-weight:600;color:#fff;background:#3a3a3c}
+  .btns button.primary{background:#ff9f0a;color:#000}
+  .help{color:#a1a1a6;font-size:13.5px;line-height:1.45;margin-top:16px}
+  .help b{color:#fff;font-weight:600}
+  .err{color:#ff453a;font-size:13px;min-height:1.2em;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="display" id="display">
+    <div class="prev" id="prev"></div>
+    <div class="main" id="main">0</div>
+  </div>
+  <div class="pad" id="pad">
+    <button class="k f" data-k="del" id="delKey"></button>
+    <button class="k f small" data-k="sign" aria-label="plus minus">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round"><path d="M7 3.5v7M3.5 7h7M13.5 17h7M19 4 5 20"/></svg>
+    </button>
+    <button class="k f" data-k="pct">%</button>
+    <button class="k o" data-k="/">÷</button>
+
+    <button class="k n" data-k="7">7</button>
+    <button class="k n" data-k="8">8</button>
+    <button class="k n" data-k="9">9</button>
+    <button class="k o" data-k="*">×</button>
+
+    <button class="k n" data-k="4">4</button>
+    <button class="k n" data-k="5">5</button>
+    <button class="k n" data-k="6">6</button>
+    <button class="k o" data-k="-">−</button>
+
+    <button class="k n" data-k="1">1</button>
+    <button class="k n" data-k="2">2</button>
+    <button class="k n" data-k="3">3</button>
+    <button class="k o" data-k="+">+</button>
+
+    <button class="k n small" data-k="mode" aria-label="calculator">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"><rect x="5" y="2.8" width="14" height="18.4" rx="3"/><rect x="8" y="5.8" width="8" height="3.4" rx=".8"/><circle cx="9" cy="12.6" r=".55" fill="#fff"/><circle cx="12" cy="12.6" r=".55" fill="#fff"/><circle cx="15" cy="12.6" r=".55" fill="#fff"/><circle cx="9" cy="15.6" r=".55" fill="#fff"/><circle cx="12" cy="15.6" r=".55" fill="#fff"/><circle cx="15" cy="15.6" r=".55" fill="#fff"/><circle cx="9" cy="18.4" r=".55" fill="#fff"/><circle cx="12" cy="18.4" r=".55" fill="#fff"/><circle cx="15" cy="18.4" r=".55" fill="#fff"/></svg>
+    </button>
+    <button class="k n" data-k="0">0</button>
+    <button class="k n" data-k=".">.</button>
+    <button class="k o" data-k="=" id="eqKey">=</button>
+  </div>
+</div>
+
+<div class="sheet" id="sheet">
+  <div class="card">
+    <h2>Force settings</h2>
+    <label for="forceIn">Force number</label>
+    <input type="text" id="forceIn" inputmode="numeric" autocomplete="off" placeholder="e.g. 735184926">
+    <div class="err" id="err"></div>
+
+    <div class="row"><div>Force armed<small>Off = behaves like a normal calculator</small></div>
+      <label class="sw"><input type="checkbox" id="armedIn"><span></span></label></div>
+    <div class="row"><div>Only after ×<small>The force kicks in on the first + that follows a multiplication</small></div>
+      <label class="sw"><input type="checkbox" id="mulIn"><span></span></label></div>
+
+    <div class="btns">
+      <button id="cancelBtn">Cancel</button>
+      <button id="saveBtn" class="primary">Save</button>
+    </div>
+
+    <div class="help">
+      <b>Routine.</b> Spectators enter three numbers with × between them (the math is real). Then they press <b>+</b> and tap digits without looking. Whatever they tap, the display shows the digits of the exact number needed. Extra taps are ignored once that number is complete, and pressing <b>=</b> early fills in the rest. Pressing <b>=</b> shows your force.<br><br>
+      <b>Open this panel:</b> press and hold the display area for about a second.<br>
+      <b>Quick set:</b> type a number on the keypad, then press and hold <b>=</b>. It becomes the new force and the screen clears to 0.<br><br>
+      The force only works if the number is larger than the spectators' product, so use 9 digits or more. If the product is ever too large, the calculator quietly does normal math. Settings stay saved in this browser.
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  // ---------- settings ----------
+  const KEY = 'calcForceSettings';
+  let S = { force: '735184926', armed: true, afterMul: true };
+  try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.parse(raw)); } catch(e){}
+  function saveS(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
+
+  // ---------- state ----------
+  let tokens = [];        // e.g. ['12','*','34','*']
+  let entry = '';         // number being typed
+  let afterEq = false, resultStr = '', prevExpr = '';
+  let sawMul = false, triggered = false;
+  let forcing = false, fDigits = '', fShown = 0;
+
+  const isOp = t => t === '+' || t === '-' || t === '*' || t === '/';
+  const SYM = {'+':'+','-':'−','*':'×','/':'÷'};
+  const $ = id => document.getElementById(id);
+  const mainEl = $('main'), prevEl = $('prev'), delKey = $('delKey');
+
+  function fmtNum(s){
+    if (s === '' ) return '';
+    if (s === 'Error') return s;
+    let neg = s[0] === '-'; if (neg) s = s.slice(1);
+    let [i, d] = s.split('.');
+    i = (i || '0').replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return (neg ? '-' : '') + i + (d !== undefined ? '.' + d : '');
+  }
+  function exprStr(t){ return t.map(x => isOp(x) ? SYM[x] : fmtNum(x)).join(''); }
+
+  function evalTokens(t){
+    t = t.slice(); while (t.length && isOp(t[t.length-1])) t.pop();
+    if (!t.length) return 0;
+    const vals = [parseFloat(t[0])], ops = [];
+    for (let i = 1; i < t.length; i += 2){
+      const op = t[i], n = parseFloat(t[i+1]);
+      if (op === '*') vals[vals.length-1] *= n;
+      else if (op === '/') vals[vals.length-1] /= n;
+      else { ops.push(op); vals.push(n); }
+    }
+    let r = vals[0];
+    ops.forEach((op, j) => { r = op === '+' ? r + vals[j+1] : r - vals[j+1]; });
+    return r;
+  }
+  function fmtResult(v){
+    if (!isFinite(v)) return 'Error';
+    v = parseFloat(v.toPrecision(15));
+    if (Math.abs(v) >= 1e16) return v.toExponential(6).replace('+','');
+    if (Number.isInteger(v)) return String(v);
+    return v.toLocaleString('en-US',{maximumFractionDigits:10, useGrouping:false});
+  }
+
+  // ---------- rendering ----------
+  function fit(){
+    mainEl.classList.remove('wrap');
+    const w = mainEl.parentElement.clientWidth - 12;
+    let size = Math.min(96, window.innerWidth * 0.24);
+    mainEl.style.fontSize = size + 'px';
+    while (mainEl.scrollWidth > w && size > 34){ size -= 2; mainEl.style.fontSize = size + 'px'; }
+    if (mainEl.scrollWidth > w) mainEl.classList.add('wrap');
+  }
+  function render(){
+    let text;
+    if (afterEq) text = fmtNum(resultStr);
+    else { text = exprStr(tokens) + fmtNum(entry); if (!text) text = '0'; }
+    mainEl.textContent = text;
+    prevEl.textContent = afterEq ? prevExpr : '';
+    const showDel = !afterEq && (entry !== '' || tokens.length > 0);
+    delKey.innerHTML = showDel
+      ? '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" style="width:44%;height:44%"><path d="M8.5 5H20a1.5 1.5 0 0 1 1.5 1.5v11A1.5 1.5 0 0 1 20 19H8.5L2.5 12z"/><path d="m11 9 6 6m0-6-6 6"/></svg>'
+      : 'AC';
+    delKey.dataset.mode = showDel ? 'back' : 'ac';
+    fit();
+  }
+
+  // ---------- actions ----------
+  function startFresh(){ tokens = []; entry = ''; afterEq = false; sawMul = false; triggered = false; }
+
+  function digit(d){
+    if (afterEq) startFresh();
+    if (forcing){
+      if (fShown < fDigits.length) entry += fDigits[fShown++];
+      return;
+    }
+    const count = entry.replace(/[-.]/g,'').length;
+    if (count >= 15) return;
+    if (entry === '0') entry = d;
+    else if (entry === '-0') entry = '-' + d;
+    else entry += d;
+  }
+  function dot(){
+    if (forcing) return;
+    if (afterEq) startFresh();
+    if (entry.includes('.')) return;
+    entry = (entry === '' ? '0' : entry === '-' ? '-0' : entry) + '.';
+  }
+  function finishForce(){ if (forcing){ entry = fDigits; forcing = false; } }
+
+  function operator(op){
+    if (afterEq){ const r = resultStr; startFresh(); if (r !== 'Error') tokens = [r]; else tokens = ['0']; }
+    finishForce();
+    if (entry !== '' && entry !== '-'){ tokens.push(entry.replace(/\.$/,'')); entry = ''; }
+    else if (tokens.length && isOp(tokens[tokens.length-1])) tokens.pop();
+    else if (!tokens.length) tokens = ['0'];
+
+    if (op === '*' || op === '/') sawMul = true;
+
+    if (op === '+' && S.armed && !triggered && (!S.afterMul || sawMul)){
+      const V = evalTokens(tokens);
+      const F = parseInt(S.force, 10);
+      if (Number.isInteger(V) && Number.isSafeInteger(F) && F - V > 0){
+        fDigits = String(F - V); fShown = 0; forcing = true; triggered = true;
+      }
+    }
+    tokens.push(op);
+  }
+
+  function equals(){
+    if (afterEq) return;
+    finishForce();
+    if (entry !== '' && entry !== '-') { tokens.push(entry.replace(/\.$/,'')); entry = ''; }
+    while (tokens.length && isOp(tokens[tokens.length-1])) tokens.pop();
+    if (!tokens.length) return;
+    prevExpr = exprStr(tokens);
+    resultStr = fmtResult(evalTokens(tokens));
+    afterEq = true; tokens = []; entry = ''; sawMul = false; triggered = false;
+  }
+
+  function del(){
+    if (delKey.dataset.mode === 'ac'){ startFresh(); prevExpr = ''; resultStr = ''; forcing = false; return; }
+    if (forcing){
+      if (fShown > 0){ fShown--; entry = entry.slice(0,-1); return; }
+      forcing = false; triggered = false; // backing out of the + cancels the force
+    }
+    if (entry !== ''){ entry = entry.slice(0,-1); if (entry === '-') entry = ''; return; }
+    if (tokens.length){
+      const last = tokens.pop();
+      if (isOp(last)){ if (tokens.length) entry = tokens.pop(); }
+      else entry = last.slice(0,-1);
+      sawMul = tokens.includes('*') || tokens.includes('/');
+    }
+  }
+  function sign(){
+    if (forcing) return;
+    if (afterEq){ const r = resultStr; startFresh(); if (r === 'Error') return; entry = r; }
+    if (entry === '' ) { entry = '-'; return; }
+    entry = entry[0] === '-' ? entry.slice(1) : '-' + entry;
+  }
+  function pct(){
+    if (forcing) return;
+    if (afterEq){ const r = resultStr; startFresh(); if (r === 'Error') return; entry = r; }
+    if (entry === '' || entry === '-') return;
+    entry = fmtResult(parseFloat(entry) / 100);
+  }
+
+  function handle(k){
+    if (/^\d$/.test(k)) digit(k);
+    else if (k === '.') dot();
+    else if (isOp(k)) operator(k);
+    else if (k === '=') equals();
+    else if (k === 'del') del();
+    else if (k === 'sign') sign();
+    else if (k === 'pct') pct();
+    // 'mode' does nothing, on purpose
+    render();
+  }
+
+  // ---------- input ----------
+  document.addEventListener('touchstart', function(){}, {passive:true});
+  let eqTimer = null, eqLong = false;
+
+  document.querySelectorAll('.k').forEach(b => {
+    b.addEventListener('pointerdown', e => {
+      b.classList.add('on');
+      if (b.dataset.k === '='){
+        eqLong = false;
+        eqTimer = setTimeout(() => {
+          eqLong = true;
+          // quick-set: whatever is being typed becomes the force
+          const digits = (entry || (afterEq ? resultStr : '')).replace(/[^\d]/g,'');
+          if (digits.length >= 2 && !forcing){
+            S.force = String(parseInt(digits,10)); S.armed = true; saveS();
+          }
+          startFresh(); prevExpr = ''; resultStr = ''; forcing = false; render();
+        }, 800);
+      }
+    });
+    const up = () => { b.classList.remove('on'); clearTimeout(eqTimer); };
+    b.addEventListener('pointerup', up);
+    b.addEventListener('pointerleave', up);
+    b.addEventListener('pointercancel', up);
+    b.addEventListener('click', () => {
+      if (b.dataset.k === '=' && eqLong){ eqLong = false; return; }
+      handle(b.dataset.k);
+    });
+  });
+
+  // keyboard (for testing on a computer)
+  document.addEventListener('keydown', e => {
+    if ($('sheet').classList.contains('open')) return;
+    const m = {'Enter':'=','=':'=','Backspace':'del','Escape':'del','x':'*','X':'*','%':'pct'};
+    const k = m[e.key] || e.key;
+    if (/^[\d.+\-*/=]$/.test(k) || k === 'del' || k === 'pct'){ e.preventDefault(); handle(k); }
+  });
+
+  // swipe on the display to delete a digit (like iOS)
+  let sx = null;
+  const disp = $('display');
+  disp.addEventListener('pointerdown', e => { sx = e.clientX; });
+  disp.addEventListener('pointerup', e => {
+    if (sx !== null && Math.abs(e.clientX - sx) > 40 && !afterEq && delKey.dataset.mode === 'back'){ del(); render(); }
+    sx = null;
+  });
+
+  // long-press display -> settings
+  let dispTimer = null;
+  disp.addEventListener('pointerdown', () => { dispTimer = setTimeout(openSheet, 900); });
+  ['pointerup','pointerleave','pointercancel','pointermove'].forEach(ev =>
+    disp.addEventListener(ev, e => { if (ev !== 'pointermove' || (sx !== null && Math.abs(e.clientX - sx) > 10)) clearTimeout(dispTimer); }));
+
+  function openSheet(){
+    $('forceIn').value = S.force; $('armedIn').checked = S.armed; $('mulIn').checked = S.afterMul;
+    $('err').textContent = ''; $('sheet').classList.add('open');
+  }
+  function closeSheet(){ $('sheet').classList.remove('open'); }
+  $('cancelBtn').onclick = closeSheet;
+  $('saveBtn').onclick = () => {
+    const v = $('forceIn').value.replace(/[^\d]/g,'');
+    if (!v){ $('err').textContent = 'Enter a number.'; return; }
+    if (v.length > 15){ $('err').textContent = 'Use 15 digits or fewer.'; return; }
+    S.force = String(parseInt(v,10)); S.armed = $('armedIn').checked; S.afterMul = $('mulIn').checked;
+    saveS(); closeSheet(); startFresh(); prevExpr = ''; resultStr = ''; forcing = false; render();
+  };
+  $('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
+
+  window.addEventListener('resize', fit);
+  render();
+})();
+</script>
+</body>
+</html>
