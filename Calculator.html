@@ -107,8 +107,6 @@
 
     <div class="row"><div>Force armed<small>Off = behaves like a normal calculator</small></div>
       <label class="sw"><input type="checkbox" id="armedIn"><span></span></label></div>
-    <div class="row"><div>Force on 3rd ×<small>The third × secretly acts as + (still shows ×)</small></div>
-      <label class="sw"><input type="checkbox" id="mul3In"><span></span></label></div>
     <div class="row"><div>Only after ×<small>The force kicks in on the first + that follows a multiplication</small></div>
       <label class="sw"><input type="checkbox" id="mulIn"><span></span></label></div>
 
@@ -118,7 +116,7 @@
     </div>
 
     <div class="help">
-      <b>Routine.</b> Spectators enter three numbers with × between them (the math is real). Then they press <b>×</b> a third time (or <b>+</b>) and tap digits without looking. The third × secretly adds instead of multiplying. Whatever they tap, the display shows the digits of the exact number needed. Extra taps are ignored once that number is complete, and pressing <b>=</b> early fills in the rest. Pressing <b>=</b> shows your force.<br><br>
+      <b>Routine.</b> Spectators enter three numbers with × between them (the math is real). Then they press <b>+</b> and tap digits without looking. Whatever they tap, the display shows the digits of the exact number needed. Extra taps are ignored once that number is complete, and pressing <b>=</b> early fills in the rest. Pressing <b>=</b> shows your force.<br><br>
       <b>Open this panel:</b> press and hold the display area for about a second.<br>
       <b>Quick set:</b> type a number on the keypad, then press and hold <b>=</b>. It becomes the new force and the screen clears to 0.<br><br>
       The force only works if the number is larger than the spectators' product, so use 9 digits or more. If the product is ever too large, the calculator quietly does normal math. Settings stay saved in this browser.
@@ -130,7 +128,7 @@
 (function(){
   // ---------- settings ----------
   const KEY = 'calcForceSettings';
-  let S = { force: '735184926', armed: true, afterMul: true, mul3: true };
+  let S = { force: '735184926', armed: true, afterMul: true };
   try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.parse(raw)); } catch(e){}
   function saveS(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
 
@@ -141,8 +139,8 @@
   let sawMul = false, triggered = false;
   let forcing = false, fDigits = '', fShown = 0;
 
-  const isOp = t => t === '+' || t === '-' || t === '*' || t === '/' || t === 'P';
-  const SYM = {'+':'+','-':'−','*':'×','/':'÷','P':'×'};  // P = secret plus shown as ×
+  const isOp = t => t === '+' || t === '-' || t === '*' || t === '/';
+  const SYM = {'+':'+','-':'−','*':'×','/':'÷'};
   const $ = id => document.getElementById(id);
   const mainEl = $('main'), prevEl = $('prev'), delKey = $('delKey');
 
@@ -164,7 +162,7 @@
       const op = t[i], n = parseFloat(t[i+1]);
       if (op === '*') vals[vals.length-1] *= n;
       else if (op === '/') vals[vals.length-1] /= n;
-      else { ops.push(op === 'P' ? '+' : op); vals.push(n); }
+      else { ops.push(op); vals.push(n); }
     }
     let r = vals[0];
     ops.forEach((op, j) => { r = op === '+' ? r + vals[j+1] : r - vals[j+1]; });
@@ -231,15 +229,13 @@
     else if (tokens.length && isOp(tokens[tokens.length-1])) tokens.pop();
     else if (!tokens.length) tokens = ['0'];
 
-    const thirdMul = op === '*' && S.mul3 && tokens.filter(t => t === '*').length === 2;
     if (op === '*' || op === '/') sawMul = true;
 
-    if (S.armed && !triggered && (thirdMul || (op === '+' && (!S.afterMul || sawMul)))){
+    if (op === '+' && S.armed && !triggered && (!S.afterMul || sawMul)){
       const V = evalTokens(tokens);
       const F = parseInt(S.force, 10);
       if (Number.isInteger(V) && Number.isSafeInteger(F) && F - V > 0){
         fDigits = String(F - V); fShown = 0; forcing = true; triggered = true;
-        if (thirdMul) op = 'P';   // looks like ×, adds like +
       }
     }
     tokens.push(op);
@@ -349,7 +345,7 @@
     disp.addEventListener(ev, e => { if (ev !== 'pointermove' || (sx !== null && Math.abs(e.clientX - sx) > 10)) clearTimeout(dispTimer); }));
 
   function openSheet(){
-    $('forceIn').value = S.force; $('armedIn').checked = S.armed; $('mulIn').checked = S.afterMul; $('mul3In').checked = S.mul3;
+    $('forceIn').value = S.force; $('armedIn').checked = S.armed; $('mulIn').checked = S.afterMul;
     $('err').textContent = ''; $('sheet').classList.add('open');
   }
   function closeSheet(){ $('sheet').classList.remove('open'); }
@@ -358,7 +354,7 @@
     const v = $('forceIn').value.replace(/[^\d]/g,'');
     if (!v){ $('err').textContent = 'Enter a number.'; return; }
     if (v.length > 15){ $('err').textContent = 'Use 15 digits or fewer.'; return; }
-    S.force = String(parseInt(v,10)); S.armed = $('armedIn').checked; S.afterMul = $('mulIn').checked; S.mul3 = $('mul3In').checked;
+    S.force = String(parseInt(v,10)); S.armed = $('armedIn').checked; S.afterMul = $('mulIn').checked;
     saveS(); closeSheet(); startFresh(); prevExpr = ''; resultStr = ''; forcing = false; render();
   };
   $('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
